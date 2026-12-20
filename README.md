@@ -9,7 +9,11 @@ runway 36 in first light, throttle up, rotate, and thread ten gold rings
 around a procedural island — west coast, pine shelf, the saddle, Aurora
 Peak, the harbour turn, the south shoals — then line up on final and bring
 her home. Dead-centre ring passes pay the most; a greased landing with the
-course clear pays more.
+course clear pays more. Three sorties share the course — **1 Ring Run**
+(full tanks), **2 Mail Run** (short fuel, rings pay 1.5×) and **3 Storm
+Rescue** (hard gusts, double pay) — and fuel burn plus hull damage make
+every throttle and touchdown a decision; bringing both home intact pays a
+systems bonus.
 
 The island is a shaded 3D mesh rendered in software on a 2D canvas: aurora
 ribbons overhead fading into the dawn, sea
@@ -38,7 +42,7 @@ Or open `game/index.html` through any static file server. `main.ts`
 (Node 22) hands the entry in: it copies `game/` and `screenshots/` to
 `/output` and writes `dossier.json` with the vendored make.fun library.
 Screenshots are real renders of the game's own code
-(`?shot=cover|cockpit|title|landing` builds each scene deterministically
+(`?shot=harbour|cockpit|cover|landing` builds each scene deterministically
 through the engine).
 
 Source layout: `game/src/world.js` (island, course, props),

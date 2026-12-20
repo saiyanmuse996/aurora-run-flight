@@ -2,6 +2,7 @@
 // title / pause / debrief overlays. Everything is drawn on the same canvas.
 
 import { RINGS } from './world.js';
+import { MISSIONS, missionOf } from './systems.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const CREAM = '#f6ecd8', TEAL = '#5ed1c4', GOLD = '#ffb84d', RED = '#ff6a55';
@@ -153,7 +154,7 @@ export function drawHud(ctx, w, h, s, project, t) {
 
   // Score block, top-left.
   panel(ctx, 18, 16, 196, 86);
-  text(ctx, 'AURORA RUN', 34, 36, 13, GOLD, 'left', 800);
+  text(ctx, `AURORA RUN · ${missionOf(s).name.toUpperCase()}`, 34, 36, 12, GOLD, 'left', 800);
   text(ctx, `SCORE ${s.score.toLocaleString('en-US')}`, 34, 58, 19, CREAM, 'left', 800);
   text(ctx, `RING ${Math.min(s.nextRing + 1, 10)}/10   ${fmtTime(s.time)}`, 34, 82, 14, TEAL, 'left', 700);
   // Course block, top-right.
@@ -216,7 +217,7 @@ export function drawHud(ctx, w, h, s, project, t) {
 
   // Bottom cluster: horizon + ring progress + throttle/lamps. Speed and
   // altitude live on the side tapes only — no duplicated gauges.
-  const gw = 330, gx = w / 2 - gw / 2, gy = h - 128;
+  const gw = 452, gx = w / 2 - gw / 2, gy = h - 128;
   panel(ctx, gx, gy, gw, 112, 16);
   horizon(ctx, gx + 62, gy + 52, 42, s.pitch, s.roll);
   // Ring progress pips: filled gold = threaded, pulsing = next, dim = ahead.
@@ -248,6 +249,17 @@ export function drawHud(ctx, w, h, s, project, t) {
   };
   lamp(tx + 7, gy + 66, s.gear > 0.5, 'GEAR', '#7ee787');
   lamp(tx + 7, gy + 92, s.flaps > 0, `FLAP ${s.flaps}`, GOLD);
+  // Fuel + hull: the sortie-decision gauges.
+  const fx = gx + 348;
+  const bar = (y, label, frac, col) => {
+    text(ctx, label, fx, y, 11, TEAL, 'left', 800);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.beginPath(); ctx.roundRect(fx, y + 8, 88, 10, 5); ctx.fill();
+    ctx.fillStyle = frac < 0.2 ? RED : col;
+    ctx.beginPath(); ctx.roundRect(fx, y + 8, 88 * clamp(frac, 0, 1), 10, 5); ctx.fill();
+  };
+  bar(gy + 18, `FUEL ${Math.round(s.fuel)}`, s.fuel / 100, TEAL);
+  bar(gy + 58, `HULL ${Math.round(s.hull)}`, s.hull / 100, '#7ee787');
   text(ctx, `HDG ${String(headingDeg(s.yaw)).padStart(3, '0')}°`, gx + 66, gy + 104, 11, TEAL, 'center', 800);
 
   // Warnings + transient message.
@@ -275,17 +287,17 @@ export function drawCockpit(ctx, w, h, s, t) {
   // Pillars + glareshield.
   ctx.fillStyle = '#14222c';
   ctx.beginPath();
-  ctx.moveTo(0, 0); ctx.lineTo(w * 0.16, 0); ctx.lineTo(w * 0.055, h * 0.72);
+  ctx.moveTo(0, 0); ctx.lineTo(w * 0.075, 0); ctx.lineTo(w * 0.028, h * 0.72);
   ctx.lineTo(0, h * 0.78); ctx.closePath(); ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(w, 0); ctx.lineTo(w * 0.84, 0); ctx.lineTo(w * 0.945, h * 0.72);
+  ctx.moveTo(w, 0); ctx.lineTo(w * 0.925, 0); ctx.lineTo(w * 0.972, h * 0.72);
   ctx.lineTo(w, h * 0.78); ctx.closePath(); ctx.fill();
   ctx.beginPath();
   ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, h * 0.055);
   ctx.quadraticCurveTo(w / 2, h * 0.115, 0, h * 0.055);
   ctx.closePath(); ctx.fill();
   // Panel.
-  const py = h * 0.70;
+  const py = h * 0.735;
   const g = ctx.createLinearGradient(0, py, 0, h);
   g.addColorStop(0, '#1d303c'); g.addColorStop(1, '#0d1a23');
   ctx.fillStyle = g;
@@ -316,6 +328,10 @@ export function drawCockpit(ctx, w, h, s, t) {
   lamp(w / 2 - 108, s.flaps > 0, `FLAPS ${s.flaps}`, GOLD);
   lamp(w / 2 + 108, s.stall, 'STALL', RED);
   lamp(w / 2 + 210, s.throttle > 0.92, 'FULL POWER', GOLD);
+  lamp(w / 2 - 312, s.fuel <= 18, `FUEL ${Math.round(s.fuel)}`, s.fuel <= 18 ? RED : TEAL);
+  lamp(w / 2 + 312, s.hull < 60, `HULL ${Math.round(s.hull)}`, s.hull < 60 ? RED : '#7ee787');
+  text(ctx, `${missionOf(s).name} · SCORE ${s.score.toLocaleString('en-US')}`,
+    26, 34, 14, GOLD, 'left', 800);
   // Throttle quadrant.
   const qx = w - 92, qy = py + 52, qh = h - qy - 26;
   ctx.fillStyle = 'rgba(255,255,255,0.10)';
@@ -346,6 +362,10 @@ export function drawTitle(ctx, w, h, s) {
   ctx.fillText('Aurora Run', x - 3, h * 0.17 + 62);
   text(ctx, 'Ten gold rings around a dawn island. Thread them all,', x, h * 0.17 + 122, 19, 'rgba(240,238,228,0.92)', 'left', 600);
   text(ctx, 'then bring her home to runway 36.', x, h * 0.17 + 148, 19, 'rgba(240,238,228,0.92)', 'left', 600);
+  const missionLine = Object.values(MISSIONS)
+    .map((m) => `${m.key} ${m.name}${m.name === missionOf(s).name ? ' ●' : ''}`).join('   ');
+  text(ctx, missionLine, x, h * 0.17 + 178, 15, TEAL, 'left', 800);
+  text(ctx, missionOf(s).blurb, x, h * 0.17 + 202, 14, 'rgba(232,238,234,0.85)', 'left', 600);
   const rows = [
     ['W / S', 'throttle'], ['Mouse · ← → ↑ ↓', 'bank & pitch'],
     ['F', 'flaps'], ['G', 'gear'], ['C', 'chase / cockpit'],

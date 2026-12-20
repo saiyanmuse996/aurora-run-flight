@@ -7,6 +7,8 @@ import { RUNWAY, RINGS, RING_R, terrainH, onRunway } from './world.js';
 import { Renderer, basis } from './render3d.js';
 import { drawHud, drawCockpit, drawTitle, drawEnd, drawHelp } from './hud.js';
 import { FlightAudio } from './audio.js';
+import { MISSIONS, missionForKey, missionOf, stepSystems,
+  touchdownDamage, systemsBonus } from './systems.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -43,6 +45,7 @@ function freshState() {
     camera: 'chase', crashReason: '', landingGrade: '',
     best: Number(localStorage.getItem('aurora-run-best') || 0),
     warnCooldown: 0, touchdownVy: 0,
+    mission: 'ring', fuel: MISSIONS.ring.fuel, hull: 100, systemsPoints: 0,
   };
 }
 let s = freshState();
@@ -71,9 +74,10 @@ function burst(pos, col, n = 42, speed = 26, r = 1.15) {
 }
 
 function startFlight() {
-  const best = s.best, camera = s.camera;
+  const best = s.best, camera = s.camera, mission = s.mission;
   s = freshState();
-  s.best = best; s.camera = camera;
+  s.best = best; s.camera = camera; s.mission = mission;
+  s.fuel = missionOf(s).fuel;
   s.mode = 'fly';
   particles = []; trails = [[], []];
   say('Runway 36 — W for throttle, rotate at 65 kt', 4);
@@ -88,7 +92,9 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   keys.add(k);
   audio.start();
-  if (s.mode === 'title' && (k === 'enter' || k === ' ')) startFlight();
+  if (s.mode === 'title' && missionForKey(k)) {
+    s.mission = missionForKey(k); s.fuel = missionOf(s).fuel; audio.click();
+  } else if (s.mode === 'title' && (k === 'enter' || k === ' ')) startFlight();
   else if ((s.mode === 'landed' || s.mode === 'crashed') && (k === 'r' || k === 'enter')) startFlight();
   else if (k === 'r' && s.mode === 'fly') startFlight();
   else if (k === 'p' && (s.mode === 'fly' || s.mode === 'paused')) {
@@ -136,6 +142,10 @@ function step(dt, t) {
   s.boost = keys.has(' ') && !s.onGround;
   s.brake = keys.has('b');
   s.gear = lerp(s.gear, s.gearTarget, clamp(dt * 1.6, 0, 1));
+  const sysEvent = stepSystems(s, dt);
+  if (sysEvent === 'low-fuel') say('Low fuel — throttle discipline pays', 3);
+  if (sysEvent === 'flameout') say('Flameout — glide her home', 3.5);
+  if (s.fuel <= 0) { s.throttle = 0; s.boost = false; }
 
   // Steering: keys, or mouse position as a virtual stick.
   let rollTarget = 0, pitchRate = 0;
@@ -202,7 +212,7 @@ function step(dt, t) {
     s.vy = Math.sin(s.pitch) * s.speed - sink;
     const horiz = Math.cos(s.pitch) * s.speed;
     // Gentle dawn crosswind from the east, gusting.
-    const gust = 1.6 + Math.sin(t * 0.7) * 1.1;
+    const gust = (1.6 + Math.sin(t * 0.7) * 1.1) * missionOf(s).wind;
     s.pos[0] += (Math.sin(s.yaw) * horiz - gust * 0.35) * dt;
     s.pos[2] += Math.cos(s.yaw) * horiz * dt;
     s.pos[1] += s.vy * dt;
@@ -261,9 +271,10 @@ function checkRing(prev) {
   const centre = radial < RING_R * 0.34;
   const base = 1000;
   const bonus = Math.round((1 - radial / RING_R) * 600);
+  const paid = Math.round((base + bonus) * missionOf(s).mult);
   s.ringPoints += base;
   s.centrePoints += bonus;
-  s.score += base + bonus;
+  s.score += paid;
   s.ringsHit++;
   s.nextRing++;
   burst([ring.x, ring.y, ring.z], centre ? 'rgba(255,214,130,A)' : 'rgba(140,230,216,A)',
@@ -272,7 +283,7 @@ function checkRing(prev) {
   if (s.nextRing >= RINGS.length) {
     say('Course clear — land on runway 36 for the bonus', 4);
   } else {
-    say(`${centre ? 'Dead centre! ' : ''}${ring.name}  +${base + bonus}`, 2.6);
+    say(`${centre ? 'Dead centre! ' : ''}${ring.name}  +${paid}`, 2.6);
   }
 }
 
@@ -284,6 +295,7 @@ function checkGround(ground) {
   if (ground < 1) { crash('Ditched in the bay'); return; }
   if (overRunway && s.gear > 0.6 && gentle && s.speed < 82) {
     s.touchdownVy = s.vy;
+    s.hull = Math.max(0, s.hull - touchdownDamage(s.vy, s.roll));
     s.pos[1] = RUNWAY.elev + 4.6;
     s.onGround = true;
     s.pitch = 0; s.roll = 0;
@@ -301,7 +313,8 @@ function finishLanding() {
   const soft = clamp(1 - Math.abs(s.touchdownVy) / 6.5, 0, 1);
   s.landingPoints = Math.round((all ? 1600 : 500) * (0.45 + 0.55 * soft)
     + (all ? Math.max(0, 900 - s.time * 2.2) : 0));
-  s.score += s.landingPoints;
+  s.systemsPoints = systemsBonus(s);
+  s.score += s.landingPoints + s.systemsPoints;
   s.landingGrade = !all ? 'Down safe — rings remain'
     : soft > 0.8 ? 'A dawn greaser · S'
       : soft > 0.55 ? 'Smooth arrival · A'
@@ -339,7 +352,7 @@ function render(t) {
     look = fwd;
     camRoll = s.roll * 0.92;
   } else {
-    const dist = s.mode === 'title' ? 64 : 57;
+    const dist = s.mode === 'title' ? 64 : 47;
     const shake = s.stall && s.mode === 'fly' ? Math.sin(t * 47) * 0.35 : 0;
     camPos = [0, 1, 2].map((k) =>
       s.pos[k] - fwd[k] * dist + up[k] * 11 + (k === 1 ? shake : 0));
@@ -385,13 +398,24 @@ function render(t) {
 function setupShot(name) {
   s = freshState();
   s.best = 18450;
-  if (name === 'cover' || name === 'title') {
+  if (name === 'cover') {
     Object.assign(s, {
-      pos: [-1745, 302, -1395], yaw: 0.14, pitch: 0.035, roll: -0.44,
-      speed: 64, throttle: 0.92, gear: 0, gearTarget: 0, flaps: 0,
-      onGround: false, airborne: true, started: true, time: 42,
-      nextRing: 0, score: 0, vy: 2.1,
-      message: name === 'cover' ? 'West Coast ring — dead centre pays double' : '', messageT: 3,
+      pos: [150, 618, 1222], yaw: 1.55, pitch: 0.03, roll: -0.40,
+      speed: 66, throttle: 0.88, gear: 0, gearTarget: 0, flaps: 0,
+      onGround: false, airborne: true, started: true, time: 138,
+      nextRing: 3, ringsHit: 3, score: 5620, vy: 2.4,
+      mission: 'mail', fuel: 41, hull: 96,
+      message: 'Aurora Peak — dead centre pays double', messageT: 3,
+    });
+    s.mode = 'fly';
+  } else if (name === 'harbour' || name === 'title') {
+    Object.assign(s, {
+      pos: [2076, 374, 238], yaw: 3.0, pitch: -0.01, roll: 0.34,
+      speed: 61, throttle: 0.8, gear: 0, gearTarget: 0, flaps: 0,
+      onGround: false, airborne: true, started: true, time: 196,
+      nextRing: 5, ringsHit: 5, score: 11240, vy: 0.8,
+      mission: 'storm', fuel: 52, hull: 88,
+      message: name === 'harbour' ? 'Harbour Turn — squall on the beam' : '', messageT: 3,
     });
     s.mode = name === 'title' ? 'title' : 'fly';
   } else if (name === 'cockpit') {
@@ -400,6 +424,7 @@ function setupShot(name) {
       speed: 63, throttle: 0.82, gear: 0, gearTarget: 0, flaps: 0,
       onGround: false, airborne: true, started: true, time: 96,
       nextRing: 2, ringsHit: 2, score: 3180, vy: 3.4, camera: 'cockpit',
+      mission: 'mail', fuel: 47, hull: 100,
       message: 'The Saddle — thread the gold', messageT: 3,
     });
     s.mode = 'fly';
@@ -408,7 +433,7 @@ function setupShot(name) {
       pos: [-1906, 118, -2075], yaw: 0.012, pitch: -0.055, roll: 0.03,
       speed: 39, throttle: 0.34, gear: 1, gearTarget: 1, flaps: 2,
       onGround: false, airborne: true, started: true, time: 284,
-      nextRing: 10, ringsHit: 10, score: 15920, vy: -2.4,
+      nextRing: 10, ringsHit: 10, score: 15920, vy: -2.4, fuel: 23, hull: 92,
       message: 'Final — runway 36, gear down', messageT: 3,
     });
     s.mode = 'fly';
