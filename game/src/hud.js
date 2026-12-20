@@ -214,14 +214,26 @@ export function drawHud(ctx, w, h, s, project, t) {
     }
   }
 
-  // Bottom instrument cluster: lit gauges, throttle, gear / flap lamps.
-  const gw = 430, gx = w / 2 - gw / 2, gy = h - 128;
+  // Bottom cluster: horizon + ring progress + throttle/lamps. Speed and
+  // altitude live on the side tapes only — no duplicated gauges.
+  const gw = 330, gx = w / 2 - gw / 2, gy = h - 128;
   panel(ctx, gx, gy, gw, 112, 16);
-  horizon(ctx, gx + 66, gy + 56, 44, s.pitch, s.roll);
-  gauge(ctx, gx + 166, gy + 56, 44, speedKt / 240, 'KT', String(Math.round(speedKt)));
-  gauge(ctx, gx + 266, gy + 56, 44, altFt / 4000, 'FT', String(Math.round(altFt)), GOLD);
+  horizon(ctx, gx + 62, gy + 52, 42, s.pitch, s.roll);
+  // Ring progress pips: filled gold = threaded, pulsing = next, dim = ahead.
+  text(ctx, 'RINGS', gx + 128, gy + 24, 11, TEAL, 'left', 800);
+  for (let i = 0; i < 10; i++) {
+    const px = gx + 128 + (i % 5) * 26, py = gy + 46 + Math.floor(i / 5) * 26;
+    ctx.beginPath(); ctx.arc(px + 8, py, 8, 0, Math.PI * 2);
+    if (i < s.nextRing) { ctx.fillStyle = GOLD; ctx.fill(); }
+    else if (i === s.nextRing) {
+      ctx.strokeStyle = GOLD; ctx.lineWidth = 2.4 + Math.sin(t * 6) * 0.8; ctx.stroke();
+    } else { ctx.strokeStyle = 'rgba(220,235,230,0.35)'; ctx.lineWidth = 1.6; ctx.stroke(); }
+  }
+  const vsi = Math.round(s.vy * 197);
+  text(ctx, `VSI ${vsi >= 0 ? '+' : ''}${vsi}`, gx + 128, gy + 100, 12,
+    Math.abs(vsi) > 900 ? RED : TEAL, 'left', 800);
   // Throttle bar + lamps.
-  const tx = gx + 330;
+  const tx = gx + 238;
   text(ctx, 'THR', tx, gy + 24, 11, TEAL, 'left', 800);
   ctx.fillStyle = 'rgba(255,255,255,0.14)';
   ctx.beginPath(); ctx.roundRect(tx, gy + 34, 82, 12, 6); ctx.fill();

@@ -387,11 +387,11 @@ function setupShot(name) {
   s.best = 18450;
   if (name === 'cover' || name === 'title') {
     Object.assign(s, {
-      pos: [-1745, 302, -1395], yaw: 0.14, pitch: 0.035, roll: -0.20,
-      speed: 59, throttle: 0.78, gear: 0, gearTarget: 0, flaps: 0,
+      pos: [-1745, 302, -1395], yaw: 0.14, pitch: 0.035, roll: -0.44,
+      speed: 64, throttle: 0.92, gear: 0, gearTarget: 0, flaps: 0,
       onGround: false, airborne: true, started: true, time: 42,
       nextRing: 0, score: 0, vy: 2.1,
-      message: name === 'cover' ? 'West Coast ring ahead' : '', messageT: 3,
+      message: name === 'cover' ? 'West Coast ring — dead centre pays double' : '', messageT: 3,
     });
     s.mode = name === 'title' ? 'title' : 'fly';
   } else if (name === 'cockpit') {

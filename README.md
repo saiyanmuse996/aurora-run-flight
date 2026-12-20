@@ -11,7 +11,8 @@ Peak, the harbour turn, the south shoals — then line up on final and bring
 her home. Dead-centre ring passes pay the most; a greased landing with the
 course clear pays more.
 
-The island is a shaded 3D mesh rendered in software on a 2D canvas: sea
+The island is a shaded 3D mesh rendered in software on a 2D canvas: aurora
+ribbons overhead fading into the dawn, sea
 glitter, a lighthouse with a rotating beam, a harbour village with lit
 windows, sailboats, conifer forest, snowfields and a full airfield with
 threshold bars, sequenced approach flashers and PAPI lights. The aircraft

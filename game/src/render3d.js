@@ -181,6 +181,24 @@ export class Renderer {
       ctx.fillRect(sx * w, sy * h, 1.6, 1.6);
     }
     ctx.globalAlpha = 1;
+    // Aurora ribbons overhead, fading as the dawn wins — the run's namesake.
+    for (let band = 0; band < 3; band++) {
+      const baseY = h * (0.05 + band * 0.055);
+      const amp = h * (0.028 + band * 0.012);
+      const hue = ['rgba(94,234,190,', 'rgba(64,200,220,', 'rgba(150,130,255,'][band];
+      for (let layer = 0; layer < 3; layer++) {
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 16) {
+          const y = baseY + Math.sin(x / w * 5.2 + band * 1.7 + t * 0.12) * amp
+            + Math.sin(x / w * 11 + band * 3.1) * amp * 0.35 + layer * 7;
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = hue + (0.16 - layer * 0.045 - band * 0.03) + ')';
+        ctx.lineWidth = 13 - layer * 4;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+    }
     // Sun disc + glow, projected from its true direction.
     const sunPos = add(this.cam.pos, SUN, 9000);
     const s = this.project(sunPos);
